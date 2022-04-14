@@ -163,7 +163,7 @@ public class SigtranInitializer {
             initialDpSMSArg.setMscAddress(new ISDNAddressString(1, 1, subscriberRecord.getMscNumber()));
             capDialogueV3.sendCAPInitialDpSMS(initialDpSMSArg);
             capDialogueV3.requestDelimiter();
-            logger.info("SMS Event sent [dialogId=" + capDialogueV3.getDialogueId() + " subscriber=" + subscriberRecord + "]");
+            logger.info("SMS Event sent dialogId = " + capDialogueV3.getDialogueId() + " subscriber = " + subscriberRecord);
         } catch (Exception e) {
             logger.error("Error occurred during initializing SMS Initial DP.SimulationData=" + subscriberRecord, e);
         }
@@ -221,9 +221,9 @@ public class SigtranInitializer {
             capDialogueV2.attach(capDialogAttachment);
             capDialogueV2.sendCAPInitialDp(initialDpArg);
             capDialogueV2.requestDelimiter();
-            logger.info("Call Event sent [dialogId=" + capDialogueV2.getDialogueId() + " subscriber=" + subscriberRecord + "]");
+            logger.info("Call Event sent dialogId = " + capDialogueV2.getDialogueId() + " subscriber =" + subscriberRecord );
         } catch (Exception e) {
-            logger.error("Error occurred during initializing VOICE Initial DP.SimulationData=" + subscriberRecord, e);
+            logger.error("Error occurred during initializing VOICE Initial DP.SimulationData = " + subscriberRecord, e);
         }
     }
 

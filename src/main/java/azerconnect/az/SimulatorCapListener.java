@@ -61,6 +61,7 @@ public class SimulatorCapListener extends CAPUser {
                         UUID.randomUUID().toString(), objectMapper.writeValueAsString(nextChunkMessage));
                 producerRecord.headers().add("MESSAGE_TYPE", new byte[]{1});
                 timerSchedulerService.scheduleTask(producerRecord);
+                logger.info("Initial CAPApplyCharging event received. dialogId = " + dialogId);
             } else {
                 Random random = new Random(System.currentTimeMillis());
                 int answerAfterSeconds = random.nextInt((10 - 5) + 1) + 5;
@@ -76,10 +77,11 @@ public class SimulatorCapListener extends CAPUser {
                 producerRecord.headers().add("MESSAGE_TYPE", new byte[]{0});
                 timerSchedulerService.scheduleTask(producerRecord);
                 capDialogAttachment.setInitialAcrSent(true);
+                logger.info("Consequence CAPApplyCharging event received. dialogId = " + dialogId);
             }
             capDialogAttachment.setCallTotalDuration(0);
         } catch (Throwable t) {
-            logger.error("Error occurred during handling ");
+            logger.error("Error occurred during handling CAPApplyCharging event. dialogId = " + dialogId);
         }
     }
 
@@ -94,10 +96,10 @@ public class SimulatorCapListener extends CAPUser {
                     UUID.randomUUID().toString(), objectMapper.writeValueAsString(callReleaseMessage));
             producerRecord.headers().add("MESSAGE_TYPE", new byte[]{2});
             timerSchedulerService.scheduleTask(producerRecord);
+            logger.info("CAPReleaseCall event received. dialogId = " + capDialogue.getDialogueId());
         } catch (IOException e) {
-            e.printStackTrace();
+            logger.error("Error handling CAPReleaseCall event. dialogId = " + capDialogue.getDialogueId());
         }
-
     }
 
 
@@ -114,8 +116,9 @@ public class SimulatorCapListener extends CAPUser {
             eventReportSMSArg.setMiscCallInfo(new MiscCallInfo());
             ((CAPDialogueV3) capDialogue).sendCAPEventReportSMS(eventReportSMSArg);
             capDialogue.requestClose(Termination.BASIC);
+            logger.info("CAPContinueSms event received. dialogId = " + capDialogue.getDialogueId());
         } catch (Exception e) {
-            logger.error("Error occurred during handle ContinueSMS dialogId=" + capDialogue.getDialogueId(), e);
+            logger.error("Error occurred during handle CAPContinueSMS event. dialogId=" + capDialogue.getDialogueId(), e);
         }
     }
 

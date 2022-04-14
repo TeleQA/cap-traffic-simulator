@@ -1,6 +1,5 @@
 package azerconnect.az.service;
 
-import azerconnect.az.Configuration;
 import azerconnect.az.SigtranInitializer;
 import azerconnect.az.model.messages.AnswerMessage;
 import azerconnect.az.model.messages.CallReleaseMessage;
@@ -144,6 +143,7 @@ public class TimerSchedulerService {
             dialogue.sendCAPApplyChargingReport(applyChargingReportArg);
             dialogue.sendCAPEventReportBCSM(oDisconnectErb);
             dialogue.requestDelimiter();
+            logger.info("Call finished. dialogId = " + dialogueId);
         } catch (Exception e) {
             logger.error("Error occurred while sending ODisconnect event to SCF. " + dialogue, e);
         }
@@ -156,6 +156,7 @@ public class TimerSchedulerService {
         try {
             dialogue.sendCAPEventReportBCSM(oAnswerErb);
             dialogue.requestDelimiter();
+            logger.info("Call answered. dialogId = " + dialogId);
         } catch (Exception e) {
             logger.error("Error occurred while sending OAnswer event");
         }
@@ -177,6 +178,7 @@ public class TimerSchedulerService {
                     ApplyChargingReportArg applyChargingReportArg = prepareApplyChargingReport(usage, true);
                     dialogue.sendCAPApplyChargingReport(applyChargingReportArg);
                     dialogue.requestDelimiter();
+                    logger.info("Granted call chunk exited. Requesting next chung from OCS dialogId = " + dialogueId);
                 } catch (Exception e) {
                     logger.error("Error occurred while send ACR " + dialogue, e);
                 }

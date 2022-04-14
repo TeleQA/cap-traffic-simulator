@@ -18,8 +18,11 @@ import dev.ocean.sigtran.cap.parameters.ITU.Q_850.Cause;
 import dev.ocean.sigtran.cap.parameters.LegType;
 import dev.ocean.sigtran.cap.parameters.SendingSideID;
 import dev.ocean.sigtran.tcap.primitives.Termination;
+import org.apache.log4j.Logger;
 
 public class ScpSimulatorListener extends CAPUser {
+    private static final Logger logger = Logger.getLogger(ScpSimulatorListener.class);
+
     @Override
     public void onCAPInitialDpIndication(Short invokeID, InitialDpArg initialDpArg, CAPDialogue capDialogue) {
         try {
@@ -32,14 +35,18 @@ public class ScpSimulatorListener extends CAPUser {
             ApplyChargingArg applyChargingArg = new ApplyChargingArg();
             applyChargingArg.setPartyToCharge(new SendingSideID(LegType.LEG1));
             TimeDurationCharging timeDurationCharging = new TimeDurationCharging(3600);
-            CAMELAChBillingChargingCharacteristics camelaChBillingChargingCharacteristics = new CAMELAChBillingChargingCharacteristics(timeDurationCharging);
-            AChBillingChargingCharacteristics aChBillingChargingCharacteristics = new AChBillingChargingCharacteristics(camelaChBillingChargingCharacteristics);
+            CAMELAChBillingChargingCharacteristics camelaChBillingChargingCharacteristics =
+                    new CAMELAChBillingChargingCharacteristics(timeDurationCharging);
+
+            AChBillingChargingCharacteristics aChBillingChargingCharacteristics =
+                    new AChBillingChargingCharacteristics(camelaChBillingChargingCharacteristics);
+
             applyChargingArg.setaChBillingChargingCharacteristics(aChBillingChargingCharacteristics);
             capDialogueV2.sendCAPApplyCharging(applyChargingArg);
             capDialogueV2.sendCAPContinue();
             capDialogueV2.requestDelimiter();
         } catch (Exception e) {
-            e.printStackTrace();
+            logger.error("Error occurred during handle CAPInitialDp. dialogId =  " + capDialogue.getDialogueId(), e);
         }
     }
 
