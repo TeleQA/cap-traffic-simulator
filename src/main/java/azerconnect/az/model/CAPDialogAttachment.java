@@ -1,0 +1,12 @@
+package azerconnect.az.model;
+
+import lombok.Getter;
+import lombok.Setter;
+
+@Getter
+@Setter
+public class CAPDialogAttachment {
+    private int callTotalDuration;
+    private long achStartTime;
+    private boolean initialAcrSent = false;
+}
