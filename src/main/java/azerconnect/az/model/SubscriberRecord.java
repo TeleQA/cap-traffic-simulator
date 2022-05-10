@@ -9,6 +9,7 @@ import lombok.Setter;
 @Setter
 public class SubscriberRecord {
     private int serviceKey;
+    private boolean mtCall;
     private String callingParty;
     private String calledParty;
     private String imsi;

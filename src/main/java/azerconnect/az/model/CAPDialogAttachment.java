@@ -9,4 +9,5 @@ public class CAPDialogAttachment {
     private int callTotalDuration;
     private long achStartTime;
     private boolean initialAcrSent = false;
+    private boolean mtCall;
 }

@@ -1,6 +1,7 @@
 package azerconnect.az.service;
 
 import azerconnect.az.SigtranInitializer;
+import azerconnect.az.model.CAPDialogAttachment;
 import azerconnect.az.model.messages.AnswerMessage;
 import azerconnect.az.model.messages.CallReleaseMessage;
 import azerconnect.az.model.messages.ChunkExitedMessage;
@@ -136,12 +137,14 @@ public class TimerSchedulerService {
     }
 
     private void onDisconnectTime(long dialogueId, int totalUsage) {
-        EventReportBCSMArgImpl oDisconnectErb = prepareODisconnectEventReportBCSM();
-        ApplyChargingReportArg applyChargingReportArg = prepareApplyChargingReport(totalUsage, false);
         CAPDialogueV2 dialogue = (CAPDialogueV2) capStack.getCAPProvider().getDialogue(dialogueId);
+        CAPDialogAttachment capDialogAttachment = (CAPDialogAttachment) dialogue.getAttachment();
+
+        EventReportBCSMArgImpl disconnectErb = prepareDisconnectEventReportBCSM(capDialogAttachment.isMtCall());
+        ApplyChargingReportArg applyChargingReportArg = prepareApplyChargingReport(totalUsage, false);
         try {
             dialogue.sendCAPApplyChargingReport(applyChargingReportArg);
-            dialogue.sendCAPEventReportBCSM(oDisconnectErb);
+            dialogue.sendCAPEventReportBCSM(disconnectErb);
             dialogue.requestDelimiter();
             logger.info("Call finished. dialogId = " + dialogueId);
         } catch (Exception e) {
@@ -151,10 +154,12 @@ public class TimerSchedulerService {
 
 
     private void onAnswer(long dialogId) {
-        EventReportBCSMArgImpl oAnswerErb = prepareOAnswerEvent();
         CAPDialogueV2 dialogue = (CAPDialogueV2) capStack.getCAPProvider().getDialogue(dialogId);
+        CAPDialogAttachment attachment = (CAPDialogAttachment) dialogue.getAttachment();
+
+        EventReportBCSMArgImpl answerErb = prepareAnswerEvent(attachment.isMtCall());
         try {
-            dialogue.sendCAPEventReportBCSM(oAnswerErb);
+            dialogue.sendCAPEventReportBCSM(answerErb);
             dialogue.requestDelimiter();
             logger.info("Call answered. dialogId = " + dialogId);
         } catch (Exception e) {
@@ -162,10 +167,15 @@ public class TimerSchedulerService {
         }
     }
 
-    private EventReportBCSMArgImpl prepareOAnswerEvent() {
-        EventTypeBCSM oAnswerEvent = EventTypeBCSM.O_ANSWER;
-        EventReportBCSMArgImpl eventReportBCSMArg = new EventReportBCSMArgImpl(oAnswerEvent);
-        eventReportBCSMArg.setLegId(new ReceivingSideID(LegType.LEG2));
+    private EventReportBCSMArgImpl prepareAnswerEvent(boolean mtCall) {
+        EventTypeBCSM answerEvent = EventTypeBCSM.O_ANSWER;
+        LegType legType = LegType.LEG2;
+        if (mtCall) {
+            answerEvent = EventTypeBCSM.T_ANSWER;
+            legType = LegType.LEG1;
+        }
+        EventReportBCSMArgImpl eventReportBCSMArg = new EventReportBCSMArgImpl(answerEvent);
+        eventReportBCSMArg.setLegId(new ReceivingSideID(legType));
         eventReportBCSMArg.setMiscCallInfo(new MiscCallInfo(MiscCallInfo.MessageType.REQUEST));
         return eventReportBCSMArg;
     }
@@ -200,9 +210,14 @@ public class TimerSchedulerService {
         return new ApplyChargingReportArg(camelCallResult);
     }
 
-    private EventReportBCSMArgImpl prepareODisconnectEventReportBCSM() {
-        EventTypeBCSM oDisconnectEvent = EventTypeBCSM.O_DISCONNECT;
-        EventReportBCSMArgImpl eventReportBCSMArg = new EventReportBCSMArgImpl(oDisconnectEvent);
+    private EventReportBCSMArgImpl prepareDisconnectEventReportBCSM(boolean isMtCall) {
+        EventTypeBCSM disconnectEvent = EventTypeBCSM.O_DISCONNECT;
+
+        if (isMtCall) {
+            disconnectEvent = EventTypeBCSM.T_DISCONNECT;
+        }
+
+        EventReportBCSMArgImpl eventReportBCSMArg = new EventReportBCSMArgImpl(disconnectEvent);
         eventReportBCSMArg.setLegId(new ReceivingSideID(LegType.LEG1));
 
         Cause cause = new Cause();

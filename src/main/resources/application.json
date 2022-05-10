@@ -1,4 +1,7 @@
 {
+  "mode": "msc",
+  "localGt": "994700000000",
+  "remoteGt": "994700000001",
   "bootstrapServer":"192.168.0.110:9092",
   "mcc":"400",
   "mnc":"04",
