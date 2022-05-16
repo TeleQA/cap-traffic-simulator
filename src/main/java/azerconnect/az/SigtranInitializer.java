@@ -218,7 +218,7 @@ public class SigtranInitializer {
             LocationInformation locationInformation = new LocationInformation();
             locationInformation.setAgeOfLocationInformation(0);
             locationInformation.setVlrNumber(new ISDNAddressString(AddressNature.INTERNATIONAL_NUMBER,
-                    dev.ocean.sigtran.map.parameters.NumberingPlan.ISDN, subscriberRecord.getVlrAddress()));
+                    dev.ocean.sigtran.map.parameters.NumberingPlan.ISDN, configuration.getLocalGt()));
             initialDpArg.setLocationInformation(locationInformation);
 
             //Basic Service Code
@@ -230,7 +230,7 @@ public class SigtranInitializer {
             initialDpArg.setMscAddress(
                     new ISDNAddressString(AddressNature.INTERNATIONAL_NUMBER,
                             dev.ocean.sigtran.map.parameters.NumberingPlan.ISDN,
-                            subscriberRecord.getMscNumber()));
+                            configuration.getLocalGt()));
 
             initialDpArg.setEventTime(new TimeAndTimeZone(Calendar.getInstance()));
 
