@@ -45,6 +45,7 @@ public class TimerSchedulerService {
         initializeSchedulerProducer();
         initializeCallReleaseConsumer();
         initializeChunkExitedConsumer();
+        initializeAnswerConsumer();
     }
 
     private void initializeSchedulerProducer() {
@@ -66,7 +67,7 @@ public class TimerSchedulerService {
         Executors.newSingleThreadExecutor().submit(() -> {
             while (!(Thread.currentThread().isInterrupted())) {
                 ConsumerRecords<String, String> records
-                        = kafkaConsumer.poll(Duration.of(0, ChronoUnit.MILLIS));
+                        = kafkaConsumer.poll(Duration.of(10, ChronoUnit.MILLIS));
                 for (ConsumerRecord<String, String> record : records) {
                     try {
                         CallReleaseMessage callReleaseMessage =
@@ -92,7 +93,7 @@ public class TimerSchedulerService {
         Executors.newSingleThreadExecutor().submit(() -> {
             while (!(Thread.currentThread().isInterrupted())) {
                 ConsumerRecords<String, String> records
-                        = kafkaConsumer.poll(Duration.of(0, ChronoUnit.MILLIS));
+                        = kafkaConsumer.poll(Duration.of(10, ChronoUnit.MILLIS));
                 for (ConsumerRecord<String, String> record : records) {
                     try {
                         AnswerMessage answerMessage =
@@ -118,7 +119,7 @@ public class TimerSchedulerService {
         Executors.newSingleThreadExecutor().submit(() -> {
             while (!(Thread.currentThread().isInterrupted())) {
                 ConsumerRecords<String, String> records
-                        = kafkaConsumer.poll(Duration.of(0, ChronoUnit.MILLIS));
+                        = kafkaConsumer.poll(Duration.of(10, ChronoUnit.MILLIS));
                 for (ConsumerRecord<String, String> record : records) {
                     try {
                         ChunkExitedMessage chunkExitedMessage =
@@ -146,7 +147,7 @@ public class TimerSchedulerService {
             dialogue.sendCAPApplyChargingReport(applyChargingReportArg);
             dialogue.sendCAPEventReportBCSM(disconnectErb);
             dialogue.requestDelimiter();
-            logger.info("Call finished. dialogId = " + dialogueId);
+            logger.debug("Call finished. dialogId = " + dialogueId);
         } catch (Exception e) {
             logger.error("Error occurred while sending ODisconnect event to SCF. " + dialogue, e);
         }
@@ -155,13 +156,13 @@ public class TimerSchedulerService {
 
     private void onAnswer(long dialogId) {
         CAPDialogueV2 dialogue = (CAPDialogueV2) capStack.getCAPProvider().getDialogue(dialogId);
-        CAPDialogAttachment attachment = (CAPDialogAttachment) dialogue.getAttachment();
-
-        EventReportBCSMArgImpl answerErb = prepareAnswerEvent(attachment.isMtCall());
+        CAPDialogAttachment capDialogAttachment = (CAPDialogAttachment) dialogue.getAttachment();
+        capDialogAttachment.setRequestTime(System.currentTimeMillis());
+        EventReportBCSMArgImpl answerErb = prepareAnswerEvent(capDialogAttachment.isMtCall());
         try {
             dialogue.sendCAPEventReportBCSM(answerErb);
             dialogue.requestDelimiter();
-            logger.info("Call answered. dialogId = " + dialogId);
+            logger.debug("Call answered. dialogId = " + dialogId);
         } catch (Exception e) {
             logger.error("Error occurred while sending OAnswer event");
         }
@@ -187,8 +188,10 @@ public class TimerSchedulerService {
                 try {
                     ApplyChargingReportArg applyChargingReportArg = prepareApplyChargingReport(usage, true);
                     dialogue.sendCAPApplyChargingReport(applyChargingReportArg);
+                    CAPDialogAttachment capDialogAttachment = (CAPDialogAttachment) dialogue.getAttachment();
+                    capDialogAttachment.setRequestTime(System.currentTimeMillis());
                     dialogue.requestDelimiter();
-                    logger.info("Granted call chunk exited. Requesting next chung from OCS dialogId = " + dialogueId);
+                    logger.debug("Granted call chunk exited. Requesting next chung from OCS dialogId = " + dialogueId);
                 } catch (Exception e) {
                     logger.error("Error occurred while send ACR " + dialogue, e);
                 }

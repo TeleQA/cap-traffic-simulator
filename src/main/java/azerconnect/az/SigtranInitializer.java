@@ -40,9 +40,11 @@ import org.apache.kafka.clients.consumer.ConsumerRecords;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.clients.producer.KafkaProducer;
 import org.apache.kafka.clients.producer.ProducerConfig;
+import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.apache.kafka.common.serialization.StringSerializer;
 import org.apache.log4j.Logger;
+import org.apache.log4j.MDC;
 import org.apache.log4j.PropertyConfigurator;
 import org.codehaus.jackson.map.ObjectMapper;
 import org.mobicents.protocols.asn.AsnInputStream;
@@ -51,10 +53,7 @@ import javax.xml.bind.DatatypeConverter;
 import java.io.File;
 import java.time.Duration;
 import java.time.temporal.ChronoUnit;
-import java.util.Calendar;
-import java.util.List;
-import java.util.Properties;
-import java.util.Random;
+import java.util.*;
 import java.util.concurrent.Executors;
 
 public class SigtranInitializer {
@@ -119,13 +118,14 @@ public class SigtranInitializer {
 
             kafkaConsumer.subscribe(List.of(configuration.getSubscriberTopic()));
             while (!Thread.currentThread().isInterrupted()) {
-                ConsumerRecords<String, SubscriberRecord> records = kafkaConsumer.poll(Duration.of(0, ChronoUnit.MILLIS));
+                ConsumerRecords<String, SubscriberRecord> records = kafkaConsumer.poll(Duration.of(10, ChronoUnit.MILLIS));
                 for (ConsumerRecord consumerRecord : records) {
                     SubscriberRecord subscriberRecord = (SubscriberRecord) consumerRecord.value();
-                    if (subscriberRecord.getServiceKey() == configuration.getCallServiceKey()) {
-                        if(subscriberRecord.isMtCall()){
+                    if (subscriberRecord.getServiceKey() == configuration.getCallServiceKey() ||
+                            subscriberRecord.getServiceKey() == configuration.getRoamingServiceKey()) {
+                        if (subscriberRecord.isMtCall()) {
                             sendInitialDpMt(calledNodeAddress, callingNodeAddress, subscriberRecord);
-                        }else {
+                        } else {
                             sendInitialDpMo(calledNodeAddress, callingNodeAddress, subscriberRecord);
                         }
                     } else if (subscriberRecord.getServiceKey() == configuration.getSmsServiceKey()) {
@@ -171,14 +171,14 @@ public class SigtranInitializer {
             initialDpSMSArg.setMscAddress(new ISDNAddressString(1, 1, subscriberRecord.getMscNumber()));
             capDialogueV3.sendCAPInitialDpSMS(initialDpSMSArg);
             capDialogueV3.requestDelimiter();
-            logger.info("SMS Event sent dialogId = " + capDialogueV3.getDialogueId() + " subscriber = " + subscriberRecord);
+            logger.debug("SMS Event sent dialogId = " + capDialogueV3.getDialogueId() + " subscriber = " + subscriberRecord);
         } catch (Exception e) {
             logger.error("Error occurred during initializing SMS Initial DP.SimulationData=" + subscriberRecord, e);
         }
 
     }
 
-    private void sendInitialDpMt(SCCPAddress calledNodeAddress, SCCPAddress callingNodeAddress, SubscriberRecord subscriberRecord){
+    private void sendInitialDpMt(SCCPAddress calledNodeAddress, SCCPAddress callingNodeAddress, SubscriberRecord subscriberRecord) {
         try {
             CAPDialogueV2 capDialogueV2 = (CAPDialogueV2) capStack.getCAPDialogueFactory()
                     .createCAPDialogue(CAPApplicationContexts.CAP_V2_GSMSSF_TO_GSMSCF_AC,
@@ -195,6 +195,8 @@ public class SigtranInitializer {
                     new CalledPartyBCDNumber(CalledPartyBCDNumber.TypeOfNumber.INTERNATIONAL_NUMBER,
                             CalledPartyBCDNumber.NumberingPlanIdentification.ISDN_TELEPHONY,
                             subscriberRecord.getCalledParty()));
+
+            initialDpArg.setSubscriberState(SubscriberState.createAssumedIdle());
 
             //Calling Party Number
             initialDpArg.setCallingPartyNumber(
@@ -241,7 +243,7 @@ public class SigtranInitializer {
             capDialogueV2.attach(capDialogAttachment);
             capDialogueV2.sendCAPInitialDp(initialDpArg);
             capDialogueV2.requestDelimiter();
-            logger.info("Call Event sent dialogId = " + capDialogueV2.getDialogueId() + " subscriber =" + subscriberRecord);
+            logger.debug("Call Event sent dialogId = " + capDialogueV2.getDialogueId() + " subscriber =" + subscriberRecord);
         } catch (Exception e) {
             logger.error("Error occurred during initializing VOICE Initial DP.SimulationData = " + subscriberRecord, e);
         }
@@ -285,33 +287,34 @@ public class SigtranInitializer {
                     new ISDNAddressString(AddressNature.INTERNATIONAL_NUMBER,
                             dev.ocean.sigtran.map.parameters.NumberingPlan.ISDN,
                             subscriberRecord.getMscNumber()));
-            initialDpArg.setCalledPartyBCDNumber(
-                    new CalledPartyBCDNumber(CalledPartyBCDNumber.TypeOfNumber.INTERNATIONAL_NUMBER,
-                            CalledPartyBCDNumber.NumberingPlanIdentification.ISDN_TELEPHONY,
-                            subscriberRecord.getCalledParty()));
+
+            CalledPartyBCDNumber.TypeOfNumber typeOfNumber = CalledPartyBCDNumber.TypeOfNumber.INTERNATIONAL_NUMBER;
+            if (subscriberRecord.getCalledParty().length() <= 6) {
+                typeOfNumber = CalledPartyBCDNumber.TypeOfNumber.UNKNOWN;
+            }
+
+            CalledPartyBCDNumber calledPartyBCDNumber = new CalledPartyBCDNumber(typeOfNumber,
+                    CalledPartyBCDNumber.NumberingPlanIdentification.ISDN_TELEPHONY,
+                    subscriberRecord.getCalledParty());
+
+            initialDpArg.setCalledPartyBCDNumber(calledPartyBCDNumber);
 
             initialDpArg.setEventTime(new TimeAndTimeZone(Calendar.getInstance()));
 
             CAPDialogAttachment capDialogAttachment = new CAPDialogAttachment();
             capDialogAttachment.setCallTotalDuration(subscriberRecord.getCallDuration());
             capDialogAttachment.setMtCall(false);
+            capDialogAttachment.setRequestTime(System.currentTimeMillis());
             capDialogueV2.attach(capDialogAttachment);
             capDialogueV2.sendCAPInitialDp(initialDpArg);
             capDialogueV2.requestDelimiter();
-            logger.info("Call Event sent dialogId = " + capDialogueV2.getDialogueId() + " subscriber =" + subscriberRecord);
+            logger.debug("Call Event sent dialogId = " + capDialogueV2.getDialogueId() + " subscriber =" + subscriberRecord);
         } catch (Exception e) {
             logger.error("Error occurred during initializing VOICE Initial DP.SimulationData = " + subscriberRecord, e);
         }
     }
 
     public static void main(String[] args) throws Exception {
-        String cgiHex = "800704f020060cd554";
-        CellGlobalIdOrServiceAreaIdFixedLength cgi = new CellGlobalIdOrServiceAreaIdFixedLength();
-        AsnInputStream ais = new AsnInputStream(DatatypeConverter.parseHexBinary(cgiHex));
-        ais.readTag();
-        cgi.decode(ais);
-        System.out.println(cgi);
-
         try {
             new SigtranInitializer().initialize();
         } catch (Throwable t) {
@@ -328,20 +331,20 @@ public class SigtranInitializer {
         long count = 0;
 
 //        while (true) {
-//            for (int i = 0; i < 50; i++) {
+//            for (long msisdn = 994991200001l, imsi = 700000991200001l; msisdn < 994991400000l; msisdn++, imsi++) {
 //                SubscriberRecord subscriberRecord = new SubscriberRecord();
-//                subscriberRecord.setImsi("400041234567891");
-//                subscriberRecord.setServiceKey(Configuration.CALL_SERVICE_KEY);
-//                subscriberRecord.setLocationNumber("994702011342");
+//                subscriberRecord.setImsi(String.valueOf(imsi));
+//                subscriberRecord.setServiceKey(201);
+//                subscriberRecord.setMscNumber("994550000121");
 //                Random random = new Random(System.currentTimeMillis());
 //                int callDuration = random.nextInt((120 - 100) + 1) + 100;
 //                subscriberRecord.setCallDuration(callDuration);
 //                subscriberRecord.setCalledParty("994702011342");
-//                subscriberRecord.setCallingParty("994776011342");
+//                subscriberRecord.setCallingParty(String.valueOf(msisdn));
 //                subscriberRecord.setCellId(1221);
 //                subscriberRecord.setLac(922);
-//                subscriberRecord.setVlrAddress("994702011342");
-//                ProducerRecord<String, SubscriberRecord> producerRecord = new ProducerRecord(Configuration.SUBSCRIBER_TOPIC,
+//                subscriberRecord.setVlrAddress("994550000121");
+//                ProducerRecord<String, SubscriberRecord> producerRecord = new ProducerRecord("subsc_topic",
 //                        UUID.randomUUID().toString(), subscriberRecord);
 //
 //                kafkaProducer.send(producerRecord);

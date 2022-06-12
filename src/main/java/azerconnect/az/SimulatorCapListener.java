@@ -5,13 +5,19 @@ import azerconnect.az.model.messages.CallReleaseMessage;
 import azerconnect.az.model.messages.InitialMessage;
 import azerconnect.az.model.messages.NextChunkMessage;
 import azerconnect.az.service.TimerSchedulerService;
+import dev.ocean.isup.enums.CodingStandard;
 import dev.ocean.sigtran.cap.CAPDialogue;
+import dev.ocean.sigtran.cap.CAPDialogueV2;
 import dev.ocean.sigtran.cap.CAPDialogueV3;
 import dev.ocean.sigtran.cap.CAPUser;
 import dev.ocean.sigtran.cap.api.IApplyChargingArg;
+import dev.ocean.sigtran.cap.api.IEstablishTemporaryConnectionArg;
 import dev.ocean.sigtran.cap.api.IReleaseCallArg;
 import dev.ocean.sigtran.cap.api.RequestReportBCSMEventArg;
 import dev.ocean.sigtran.cap.callcontrol.general.EventTypeSMS;
+import dev.ocean.sigtran.cap.callcontrol.general.ReleaseCallArg;
+import dev.ocean.sigtran.cap.parameters.CapUAbortReason;
+import dev.ocean.sigtran.cap.parameters.ITU.Q_850.Cause;
 import dev.ocean.sigtran.cap.parameters.MiscCallInfo;
 import dev.ocean.sigtran.cap.smscontrol.v3.EventReportSMSArg;
 import dev.ocean.sigtran.tcap.primitives.Termination;
@@ -40,6 +46,22 @@ public class SimulatorCapListener extends CAPUser {
     }
 
     @Override
+    public void onCAPEstablishTemporaryConnection(Short invokeId, IEstablishTemporaryConnectionArg establishTemporaryConnectionArg, CAPDialogue dialogue) {
+        try {
+            Cause cause = new Cause();
+            cause.setLocation(Cause.Location.LN);
+            cause.setCodingStandard(CodingStandard.CCITT);
+            cause.setCauseValue(Cause.CauseValue.NORMAL);
+            ReleaseCallArg releaseCallArg = new ReleaseCallArg(cause);
+            dialogue.sendCAPReleaseCall(releaseCallArg);
+            logger.debug("ETCHandling: Sending release call. DialogId="+dialogue.getDialogueId());
+        }catch (Exception e){
+            logger.error("ETCHandling: Error occurred during release call. DialogId="+dialogue.getDialogueId());
+        }
+        dialogue.requestClose(Termination.BASIC);
+    }
+
+    @Override
     public void onCAPApplyCharging(Short invokeId, IApplyChargingArg applyChargingArg, CAPDialogue capDialogue) {
         long dialogId = capDialogue.getDialogueId();
         // This value should be used to schedule timer
@@ -52,6 +74,12 @@ public class SimulatorCapListener extends CAPUser {
 
         CAPDialogAttachment capDialogAttachment = (CAPDialogAttachment) capDialogue.getAttachment();
         try {
+            long scpResponseTime = System.currentTimeMillis() - capDialogAttachment.getRequestTime();
+
+            if (scpResponseTime > 10) { //SCP Respond in 10msec.
+                //logger.warn("ACRReceived: Too late response from SCP. DialogId=" + capDialogue.getDialogueId());
+            }
+
             if (capDialogAttachment.isInitialAcrSent()) {
                 NextChunkMessage nextChunkMessage = new NextChunkMessage();
                 nextChunkMessage.setDialogId(dialogId);
@@ -61,7 +89,7 @@ public class SimulatorCapListener extends CAPUser {
                         UUID.randomUUID().toString(), objectMapper.writeValueAsString(nextChunkMessage));
                 producerRecord.headers().add("MESSAGE_TYPE", new byte[]{1});
                 timerSchedulerService.scheduleTask(producerRecord);
-                logger.info("Initial CAPApplyCharging event received. dialogId = " + dialogId);
+                logger.debug("Initial CAPApplyCharging event received. dialogId = " + dialogId);
             } else {
                 Random random = new Random(System.currentTimeMillis());
                 int answerAfterSeconds = random.nextInt((10 - 5) + 1) + 5;
@@ -77,11 +105,21 @@ public class SimulatorCapListener extends CAPUser {
                 producerRecord.headers().add("MESSAGE_TYPE", new byte[]{0});
                 timerSchedulerService.scheduleTask(producerRecord);
                 capDialogAttachment.setInitialAcrSent(true);
-                logger.info("Consequence CAPApplyCharging event received. dialogId = " + dialogId);
+                logger.debug("Consequence CAPApplyCharging event received. dialogId = " + dialogId);
             }
             capDialogAttachment.setCallTotalDuration(0);
         } catch (Throwable t) {
             logger.error("Error occurred during handling CAPApplyCharging event. dialogId = " + dialogId);
+        }
+    }
+
+    @Override
+    public void onCAPActivityTest(Short invokeId, CAPDialogue capDialogue) {
+        try {
+            capDialogue.sendUAbortRequest(CapUAbortReason.APPLICATION_TIMER_EXPIRED);
+            logger.info("Activity test response sent. DialogId=" + capDialogue.getDialogueId());
+        } catch (Exception e) {
+            logger.error("Error occurred during activity test respond");
         }
     }
 
@@ -96,7 +134,7 @@ public class SimulatorCapListener extends CAPUser {
                     UUID.randomUUID().toString(), objectMapper.writeValueAsString(callReleaseMessage));
             producerRecord.headers().add("MESSAGE_TYPE", new byte[]{2});
             timerSchedulerService.scheduleTask(producerRecord);
-            logger.info("CAPReleaseCall event received. dialogId = " + capDialogue.getDialogueId());
+            logger.debug("CAPReleaseCall event received. dialogId = " + capDialogue.getDialogueId());
         } catch (IOException e) {
             logger.error("Error handling CAPReleaseCall event. dialogId = " + capDialogue.getDialogueId());
         }
@@ -116,7 +154,7 @@ public class SimulatorCapListener extends CAPUser {
             eventReportSMSArg.setMiscCallInfo(new MiscCallInfo());
             ((CAPDialogueV3) capDialogue).sendCAPEventReportSMS(eventReportSMSArg);
             capDialogue.requestClose(Termination.BASIC);
-            logger.info("CAPContinueSms event received. dialogId = " + capDialogue.getDialogueId());
+            logger.debug("CAPContinueSms event received. dialogId = " + capDialogue.getDialogueId());
         } catch (Exception e) {
             logger.error("Error occurred during handle CAPContinueSMS event. dialogId=" + capDialogue.getDialogueId(), e);
         }

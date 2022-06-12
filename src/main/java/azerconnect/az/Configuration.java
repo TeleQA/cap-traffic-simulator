@@ -16,6 +16,7 @@ public class Configuration {
     private String callReleaseTopic = "call_release_topic";
     private int smsServiceKey = 205;
     private int callServiceKey = 201;
+    private int roamingServiceKey = 200;
     private String smscAddress = "994500000344";
     private String mode;
     private String localGt;
