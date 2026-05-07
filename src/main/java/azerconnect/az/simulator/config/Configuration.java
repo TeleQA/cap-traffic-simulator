@@ -15,7 +15,8 @@ import java.io.IOException;
 @Getter
 @Setter
 public class Configuration {
-    private String rabbitMqServer;
+    private String kafkaBootstrapServers;
+    private String kafkaConsumerGroupId = "cap-simulator";
     private String mcc = "400";
     private String mnc = "02";
     private Integer smsServiceKey = 205;
@@ -23,7 +24,7 @@ public class Configuration {
     private Integer roamingServiceKey = 200;
     private Integer roamingMtServiceKey = 101;
     private String smscAddress = "994500000344";
-    private String callEventQueue;
+    private String callEventTopic;
     private String localGt;
     private String remoteGt;
     private Integer tps;
