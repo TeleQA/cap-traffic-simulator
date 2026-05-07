@@ -1,0 +1,58 @@
+nodeSsn: MSC
+nodeGlobalTitle: 994700000001
+minNotSegmentedMessageSize: 240
+maxMessageSize: 2560
+removeSpc: true
+hopCounter: 15
+reassemblyTimer: 6000
+sstTimerMin: 5000
+sstTimerMax: 600000
+sstTimerIncreaseBy: 1000
+sstIgnore: true
+localPointCode:
+  name: LOCAL_POINT_CODE1
+  networkIndicator: NATIONAL_RESERVE
+  spc: 36
+remoteSignallingPoints:
+  - name: PR_USAU_Sim
+    spc: 363
+    concerned: false
+    remoteSubSystems: [ SCCP_MANAGEMENT, MSC, HLR, CAP ]
+mtpSaps:
+  - name: SIMULATOR-LOCAL-MTPSAP
+    dpc: 36
+    opc: 363
+    ni: NATIONAL_RESERVE
+  - name: CBS-REMOTE-MTPSAP
+    dpc: 363
+    opc: 36
+    ni: NATIONAL_RESERVE
+sccpEntitySets:
+  - name: ENTITY_SET1
+    ssn: CAP
+    mode: DOMINANT
+    mtpSaps: [ SIMULATOR-LOCAL-MTPSAP ]
+  - name: ENTITY_SET2
+    mode: SOLITARY
+    mtpSaps: [ CBS-REMOTE-MTPSAP ]
+translators:
+  - name: SMSC_GTT
+    globalTitleIndicator: TRANSLATION_TYPE_NP_ENC_NATURE_OF_ADDRESS_IND
+    translationType: 0
+    numberingPlan: ISDN_TELEPHONY
+    natureOfAddress: INTERNATIONAL_NUMBER
+    rules:
+      - name: RULE1
+        gtPattern: 994700000001
+        natureOfAddress: INTERNATIONAL_NUMBER
+        numberingPlan: ISDN_TELEPHONY
+        routingIndicator: ROUTE_ON_SSN
+        translationType: 0
+        sccpEntitySet: ENTITY_SET1
+      - name: RULE3
+        gtPattern: '[0-9].*'
+        natureOfAddress: INTERNATIONAL_NUMBER
+        numberingPlan: ISDN_TELEPHONY
+        routingIndicator: ROUTE_ON_GT
+        translationType: 0
+        sccpEntitySet: ENTITY_SET2

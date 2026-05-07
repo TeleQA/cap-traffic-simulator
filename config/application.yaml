@@ -1,0 +1,12 @@
+rabbitMqServer: amqp://simulatormq:Ula61s95t1aH@10.220.1.24:5672/call-simulator-vhost
+callEventQueue: call-event-queue
+localGt: 994700000001
+remoteGt: 994700000002
+mcc: 400
+mnc: 04
+smsServiceKey: 205
+callServiceKey: 201
+roamingServiceKey: 200
+roamingMtServiceKey: 101
+smscAddress: 994550000342
+tps: 110

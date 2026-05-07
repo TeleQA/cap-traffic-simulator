@@ -30,7 +30,7 @@
                         <configuration>
                             <archive>
                                 <manifest>
-                                    <mainClass>azerconnect.az.SigtranInitializer</mainClass>
+                                    <mainClass>azerconnect.az.simulator.SigtranInitializer</mainClass>
                                 </manifest>
                             </archive>
                             <descriptorRefs>
@@ -52,22 +52,35 @@
 
     <dependencies>
         <dependency>
-            <groupId>dev.ocean</groupId>
+            <groupId>azrc.az</groupId>
             <artifactId>sigtran</artifactId>
-            <version>0.0.1-SNAPSHOT</version>
+            <version>1.0</version>
         </dependency>
-        <!-- https://mvnrepository.com/artifact/org.apache.kafka/kafka-clients -->
         <dependency>
-            <groupId>org.apache.kafka</groupId>
-            <artifactId>kafka-clients</artifactId>
-            <version>3.1.0</version>
+            <groupId>com.rabbitmq</groupId>
+            <artifactId>amqp-client</artifactId>
+            <version>5.21.0</version>
         </dependency>
-
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
             <version>RELEASE</version>
             <scope>compile</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-api</artifactId>
+            <version>2.0.13</version>
+        </dependency>
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-log4j12</artifactId>
+            <version>2.0.13</version>
+        </dependency>
+        <dependency>
+            <groupId>log4j</groupId>
+            <artifactId>log4j</artifactId>
+            <version>1.2.17</version>
         </dependency>
         <dependency>
             <groupId>io.netty</groupId>
@@ -79,6 +92,16 @@
             <artifactId>jackson-xml-databind</artifactId>
             <version>0.6.2</version>
             <scope>compile</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.fasterxml.jackson.dataformat</groupId>
+            <artifactId>jackson-dataformat-yaml</artifactId>
+            <version>2.13.0</version>
+        </dependency>
+        <dependency>
+            <groupId>com.fasterxml.jackson.datatype</groupId>
+            <artifactId>jackson-datatype-jsr310</artifactId>
+            <version>2.13.0</version>
         </dependency>
         <dependency>
             <groupId>javax.xml.bind</groupId>
@@ -102,7 +125,6 @@
             <artifactId>junit-jupiter-api</artifactId>
             <version>5.7.1</version>
         </dependency>
-
     </dependencies>
     <properties>
         <maven.compiler.source>16</maven.compiler.source>
