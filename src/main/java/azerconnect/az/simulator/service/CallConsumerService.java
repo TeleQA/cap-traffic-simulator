@@ -2,13 +2,13 @@ package azerconnect.az.simulator.service;
 
 import azerconnect.az.simulator.config.Configuration;
 import azerconnect.az.simulator.dto.CallRecord;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.ConsumerRecords;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.common.serialization.ByteArrayDeserializer;
 import org.apache.kafka.common.serialization.StringDeserializer;
-import org.codehaus.jackson.map.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -29,7 +29,7 @@ public class CallConsumerService {
         this.gsmCamelService = gsmCamelService;
     }
 
-    public void start() throws Exception {
+    public void start() {
         Configuration configuration = Configuration.getInstance();
 
         Properties kafkaProperties = new Properties();
@@ -37,35 +37,39 @@ public class CallConsumerService {
         kafkaProperties.put(ConsumerConfig.GROUP_ID_CONFIG, configuration.getKafkaConsumerGroupId());
         kafkaProperties.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class.getName());
         kafkaProperties.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, ByteArrayDeserializer.class.getName());
-        kafkaProperties.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "latest");
-
-        KafkaConsumer<String, byte[]> kafkaConsumer = new KafkaConsumer<>(kafkaProperties);
-        kafkaConsumer.subscribe(List.of(configuration.getCallEventTopic()));
+        kafkaProperties.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
+        kafkaProperties.put(ConsumerConfig.MAX_POLL_RECORDS_CONFIG, configuration.getTps());
 
         kafkaConsumerExecutor.submit(() -> {
-            int count = 0;
-            while (!Thread.currentThread().isInterrupted()) {
-                ConsumerRecords<String, byte[]> records = kafkaConsumer.poll(Duration.ofMillis(50));
-                for (ConsumerRecord<String, byte[]> record : records) {
-                    count++;
-                    if (count >= configuration.getTps()) {
-                        logger.info("TPS = " + count);
-                        count = 0;
-                        Thread.sleep(1000);
+            try (KafkaConsumer<String, byte[]> kafkaConsumer = new KafkaConsumer<>(kafkaProperties)) {
+                kafkaConsumer.subscribe(List.of(configuration.getCallEventTopic()));
+                while (!Thread.currentThread().isInterrupted()) {
+                    ConsumerRecords<String, byte[]> records = kafkaConsumer.poll(Duration.ofMillis(50));
+                    if (records.isEmpty()) {
+                        continue;
                     }
-                    try {
-                        CallRecord callRecord = objectMapper.readValue(record.value(), CallRecord.class);
-                        gsmCamelService.initiateCall(callRecord);
-                    } catch (Throwable t) {
-                        logger.error("Error occurred during handle event", t);
+                    long batchStart = System.currentTimeMillis();
+                    for (ConsumerRecord<String, byte[]> record : records) {
+                        try {
+                            CallRecord callRecord = objectMapper.readValue(record.value(), CallRecord.class);
+                            gsmCamelService.initiateCall(callRecord);
+                        } catch (Throwable t) {
+                            logger.error("Error occurred during handle event", t);
+                        }
+                    }
+                    logger.info("TPS = " + records.count());
+                    long elapsed = System.currentTimeMillis() - batchStart;
+                    if (elapsed < 1000) {
+                        Thread.sleep(1000 - elapsed);
                     }
                 }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
             }
-            kafkaConsumer.close();
         });
     }
 
     public void stop() {
-        kafkaConsumerExecutor.shutdown();
+        kafkaConsumerExecutor.shutdownNow();
     }
 }
