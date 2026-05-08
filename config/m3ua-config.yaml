@@ -1,17 +1,16 @@
-# MSC-side M3UA — local loopback E2E setup.
-# MSC initiates the SCTP association (IPSP_CLIENT, linkType=CLIENT) toward the
-# SCP simulator on 127.0.0.1:2906. For production, swap bindHost1 / remoteHost
-# / remotePort to the real network addresses and copy this file to the deployed
-# config dir.
+# MSC-side M3UA — Docker compose E2E setup.
+# Bind on all interfaces inside the container; address the SCP via its compose
+# service name so Docker DNS resolves it. For non-Docker host runs, change
+# remoteHost to 127.0.0.1 (peers on the same Linux host) or your peer's IP.
 nodeType: IPSP_CLIENT
 m3uaWorkers: 2
 maxAsCountForRouting: 1
 applicationServerProcesses:
   - name: MSC_TO_SCP_ASP
     aspId: 1
-    bindHost1: 127.0.0.1
+    bindHost1: 0.0.0.0
     bindPort: 2905
-    remoteHost: 127.0.0.1
+    remoteHost: scp-simulator
     remotePort: 2906
     streams: 5
     linkType: CLIENT

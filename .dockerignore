@@ -1,0 +1,27 @@
+# Sources / build leftovers we don't ship into the image
+src/
+conf/
+target/classes/
+target/test-classes/
+target/generated-sources/
+target/generated-test-sources/
+target/maven-archiver/
+target/maven-status/
+target/surefire-reports/
+target/azerconnect-cap-simulator-1.0.jar
+
+# IDE / VCS / OS
+.git/
+.gitignore
+.idea/
+.claude/
+.DS_Store
+*.iml
+
+# Docs (image doesn't need them)
+README.md
+*.md
+
+# Runtime dirs from prior host runs
+logs/
+stat/

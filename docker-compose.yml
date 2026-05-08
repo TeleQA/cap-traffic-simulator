@@ -1,0 +1,30 @@
+services:
+  scp-simulator:
+    image: cap-simulator:local
+    build:
+      context: .
+    container_name: cap-scp-simulator
+    volumes:
+      - ./config-scp:/app/config:ro
+      - ./logs/scp:/app/logs
+    networks:
+      - cap-net
+    restart: unless-stopped
+
+  msc-simulator:
+    image: cap-simulator:local
+    build:
+      context: .
+    container_name: cap-msc-simulator
+    volumes:
+      - ./config:/app/config:ro
+      - ./logs/msc:/app/logs
+    networks:
+      - cap-net
+    depends_on:
+      - scp-simulator
+    restart: unless-stopped
+
+networks:
+  cap-net:
+    driver: bridge

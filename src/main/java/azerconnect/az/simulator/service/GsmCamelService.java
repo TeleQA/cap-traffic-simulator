@@ -36,7 +36,6 @@ import azrc.az.sigtran.cap.callcontrol.v2.TimeDurationChargingResult;
 import azrc.az.sigtran.cap.callcontrol.v3.EventReportBCSMV3ArgImpl;
 import azrc.az.sigtran.cap.callcontrol.v4.EventReportBCSMV4ArgImpl;
 import azrc.az.sigtran.cap.parameters.CalledPartyBCDNumber;
-import azrc.az.sigtran.cap.parameters.CallReferenceNumber;
 import azrc.az.sigtran.cap.parameters.DisconnectSpecificInfo;
 import azrc.az.sigtran.cap.parameters.ITU.Q_850.Cause;
 import azrc.az.sigtran.cap.parameters.LegType;

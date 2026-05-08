@@ -65,6 +65,42 @@ No Kafka, no HTTP scheduler, no producer — SCP is purely reactive.
 
 > Tip: a single JVM holds a singleton `Configuration`, so you can't run MSC and SCP in the same process. Use two terminals / two JVMs.
 
+> macOS: the JDK shipped with macOS does not support SCTP, so M3UA refuses to bind (`UnsupportedOperationException: SCTP not supported on this platform`). Run inside Docker — see below.
+
+## Running with Docker
+
+Both simulators share a single image based on the in-house SCTP-capable JDK (`harbor.azerconnect.az/infra/openjdk21-lksctp/openjdk21:lksctp`). `docker-compose.yml` brings up MSC and SCP as two containers on a shared bridge network so they can address each other by service name (`scp-simulator`, `msc-simulator`).
+
+The `target/` JAR is built outside Docker because the `azrc.az:sigtran` dependency lives in a private Maven repo that the Docker build context can't reach.
+
+```bash
+# 1. Build the JAR (use IntelliJ's bundled Maven, or a CLI mvn that has access to the azrc.az repo)
+mvn -DskipTests clean package
+
+# 2. Build the image and start both containers
+docker compose up --build -d
+
+# 3. Tail logs
+docker compose logs -f msc-simulator
+docker compose logs -f scp-simulator
+# Or read the rotated log files:
+tail -f logs/msc/simulator.log logs/scp/scp-simulator.log
+
+# 4. Stop
+docker compose down
+```
+
+Compose layout:
+
+| Service | configRoot | M3UA bind | M3UA peer |
+|---|---|---|---|
+| `scp-simulator` | `config-scp/` (mounted to `/app/config`) | `0.0.0.0:2906` | `msc-simulator:2905` |
+| `msc-simulator` | `config/` (mounted to `/app/config`) | `0.0.0.0:2905` | `scp-simulator:2906` |
+
+Both `m3ua-config.yaml` files use Docker service names (`scp-simulator` / `msc-simulator`) for the peer address, which Docker's embedded DNS resolves automatically. For non-Docker host runs, change `remoteHost` to `127.0.0.1` (same-host Linux) or your peer's IP.
+
+> Kafka and the HP scheduler are not in this compose — the MSC simulator expects them at the addresses set in `config/application.yaml`. Bring them up separately (e.g. `cd ../scheduler && make compose-up` for Redpanda + scheduler) or point the MSC at existing instances. SCP-only smoke testing (just verifying the SCTP/M3UA/SCCP/CAP plumbing) does not need Kafka or the scheduler.
+
 ## End-to-end test setup
 
 Wire up the full stack on a single host:
