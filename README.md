@@ -89,6 +89,157 @@ cd ../phone-simulator && ./gradlew bootRun
 
 Before the first run you'll need to update `config-scp/m3ua-config.yaml` and `config-scp/sccp-config.yaml` with real network addresses and point codes for your test environment — the values shipped are loopback placeholders.
 
+## Walk-through: a single MO call
+
+Concrete example for one 60-second MO call with `testId = voice-mo-demo-001`. All Kafka messages between phone-simulator and cap-simulator use the `testId` as the key — that's how the hangup at the end correlates back to the dialogue created at the start.
+
+```
+phone-simulator      cap-simulator (MSC)        SCP                 HP scheduler
+      │                     │                    │                       │
+   T+0ms                    │                    │                       │
+   call-event ─────────────►│                    │                       │
+                            │── InitialDP ──────►│                       │
+                            │◄─ RRB+ApplyCharg ──│                       │
+                            │── Continue ack ────│                       │
+                            │── POST /v1/timers (answer, delay 7s)  ────►│
+                            │── POST /v1/timers (chunk,  delay 367s) ───►│
+                            │                    │                       │
+   T+7s                     │                    │                       │
+                            │◄─ answer-fire kafka ──────────────────────│
+                            │── O_ANSWER ERB ───►│                       │
+   T+67s                    │                    │                       │
+   hangup-event ───────────►│                    │                       │
+                            │── final ACR ──────►│                       │
+                            │── O_DISCONNECT ───►│                       │
+                            │◄─ ReleaseCall ─────│                       │
+                            │── DELETE /v1/timers/<chunk-uuid> ─────────►│
+```
+
+### Step 1 — phone-simulator publishes a call record
+
+Kafka topic: `call-event-topic`. Key: `voice-mo-demo-001`. Value:
+```json
+{
+  "serviceKey": 201,
+  "smsRecord": false,
+  "mtCall": false,
+  "callingParty": "994501234567",
+  "calledParty": "994701234567",
+  "imsi": "400020012345678",
+  "mscNumber": "994550000121",
+  "vlrAddress": "994550000121",
+  "lac": 922,
+  "cellId": 1221,
+  "callDuration": 60
+}
+```
+
+### Step 2 — cap-simulator sends InitialDP
+
+`CallConsumerService` consumes the record, captures the Kafka key as `testId`, and calls `gsmCamelService.initiateCall(...)`, which sends a CAP V2 InitialDP toward the SCP and registers `voice-mo-demo-001 → dialogId=12345` in the in-memory testId index.
+
+### Step 3 — SCP responds
+
+`ScpSimulatorListener.onCAPInitialDpIndication` returns three primitives in one TCAP transaction:
+
+- `RequestReportBCSMEvent` requesting `O_ANSWER`, `T_ANSWER`, `O_DISCONNECT`, `T_DISCONNECT`, `O_ABANDON` (NOTIFY_AND_CONTINUE)
+- `ApplyCharging` with `MaxCallPeriodDuration = 3600` (deciseconds → 6 minutes)
+- `Continue`
+
+### Step 4 — cap-simulator schedules the answer and next-chunk timers
+
+`SimulatorCapListener.onCAPApplyCharging` (state `INITIAL`) issues two HTTP calls to the HP scheduler.
+
+Answer timer (random 5–10s — say 7s):
+```http
+POST http://localhost:8080/v1/timers
+Content-Type: application/json
+
+{
+  "id": "550e8400-e29b-41d4-a716-446655440001",
+  "delay_ms": 7000,
+  "kafka_topic": "cap-simulator-answer-fire",
+  "partition_key": "12345",
+  "payload": "<base64 of the TimerEvent JSON below>"
+}
+```
+Decoded `payload`:
+```json
+{ "dialogId": 12345, "eventType": "ANSWER" }
+```
+
+Next-chunk timer (chunk duration + answer delay = 360 + 7 = 367 s):
+```http
+POST http://localhost:8080/v1/timers
+Content-Type: application/json
+
+{
+  "id": "550e8400-e29b-41d4-a716-446655440002",
+  "delay_ms": 367000,
+  "kafka_topic": "cap-simulator-next-chunk-fire",
+  "partition_key": "12345",
+  "payload": "<base64 of the TimerEvent JSON below>"
+}
+```
+Decoded `payload`:
+```json
+{ "dialogId": 12345, "eventType": "NEXT_CHUNK" }
+```
+
+The two UUIDs are stored on the `CallRecord` as `answerTimerId` and `nextChunkTimerId` so they can be cancelled later.
+
+### Step 5 — answer timer fires (T+7s)
+
+HP scheduler publishes the decoded payload to `cap-simulator-answer-fire` (key = partition_key = `12345`):
+```json
+{ "dialogId": 12345, "eventType": "ANSWER" }
+```
+`TimerFireConsumer.dispatch` → `gsmCamelService.sendAnswer(12345)` → sends `O_ANSWER` event-report-BCSM to the SCP.
+
+### Step 6 — phone-simulator hangs up (T+67s)
+
+Kafka topic: `hangup-event-topic`. Key: `voice-mo-demo-001`. Value:
+```json
+{
+  "testId": "voice-mo-demo-001",
+  "reason": "USER_HANGUP",
+  "hungUpAt": "2026-05-08T12:01:07Z",
+  "schemaVersion": 1
+}
+```
+
+`HangupEventConsumer` → `gsmCamelService.onHangup("voice-mo-demo-001", "USER_HANGUP")` → looks up dialogId 12345 → `applyChargingLastReport(12345)`:
+- `ApplyChargingReport` with `legActive=false` and `timeIfNoTariffSwitch ≈ 670` (67 s × 10, deciseconds since `callStartTime`)
+- `O_DISCONNECT` event-report-BCSM
+
+### Step 7 — SCP releases the dialogue (T+~67s)
+
+`ScpSimulatorListener.onCAPApplyChargingReport` sees `legActive=false`, sends `ReleaseCall` + close.
+
+`SimulatorCapListener.onCAPReleaseCall`:
+- `timerSchedulerService.cancelTimers(callRecord)` → `DELETE /v1/timers/550e8400-...-440002` to revoke the next-chunk timer that was scheduled for T+367s (`404 Not Found` is treated as success)
+- `gsmCamelService.unregisterTestId("voice-mo-demo-001")` (defensive — already removed by `onHangup`)
+- `dialogue.requestClose(BASIC)`
+
+### Driving it manually
+
+You can drive the same flow with `rpk` (Redpanda CLI) or any Kafka producer — the HP scheduler fires the answer timer for you, so the only inputs you need to publish are the call record and the hangup:
+
+```bash
+# Step 1 — dial
+rpk topic produce call-event-topic -k voice-mo-demo-001 <<'EOF'
+{"serviceKey":201,"smsRecord":false,"mtCall":false,"callingParty":"994501234567","calledParty":"994701234567","imsi":"400020012345678","mscNumber":"994550000121","vlrAddress":"994550000121","lac":922,"cellId":1221,"callDuration":60}
+EOF
+
+# Wait at least answerAfterSeconds (5–10s) so cap-simulator sends O_ANSWER ERB.
+# Then hang up:
+rpk topic produce hangup-event-topic -k voice-mo-demo-001 <<'EOF'
+{"testId":"voice-mo-demo-001","reason":"USER_HANGUP","hungUpAt":"2026-05-08T12:01:07Z","schemaVersion":1}
+EOF
+```
+
+`GsmCamelService` logs `ActiveDialogs` every 50 s; tailing `logs/simulator.log` after step 1 should show the dialogue appear, then disappear after the hangup is processed.
+
 ## Configuration
 
 Each `configRoot` directory contains four files:
