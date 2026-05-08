@@ -87,7 +87,19 @@ cd ../phone-simulator && ./gradlew bootRun
 # Terminal 6 — TeleQA, then drive a test scenario
 ```
 
-Before the first run you'll need to update `config-scp/m3ua-config.yaml` and `config-scp/sccp-config.yaml` with real network addresses and point codes for your test environment — the values shipped are loopback placeholders.
+### Local-loopback topology
+
+The shipped `config/` and `config-scp/` are aligned for same-host SCTP loopback so the two simulators can connect without any further M3UA / SCCP changes:
+
+```
+MSC (config/)                                 SCP (config-scp/)
+  M3UA: IPSP_CLIENT, linkType=CLIENT             M3UA: IPSP_SERVER, linkType=SERVER
+  bind 127.0.0.1:2905 ── SCTP INIT ─────────►    bind 127.0.0.1:2906
+  SPC=36, GT=994700000001         ◄──────────►   SPC=363, GT=994700000002
+  outbound route: opc=36, dpc=363                outbound route: opc=363, dpc=36
+```
+
+For a real-network deployment, swap `bindHost1` / `remoteHost` / `remotePort` in both `m3ua-config.yaml` files. SCCP point codes / GTs are typically stable; rewire only when your peer's identity differs.
 
 ## Walk-through: a single MO call
 

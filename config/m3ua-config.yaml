@@ -1,53 +1,20 @@
-nodeType: IPSP_SERVER
-m3uaWorkers: 4
-maxAsCountForRouting: 3
+# MSC-side M3UA — local loopback E2E setup.
+# MSC initiates the SCTP association (IPSP_CLIENT, linkType=CLIENT) toward the
+# SCP simulator on 127.0.0.1:2906. For production, swap bindHost1 / remoteHost
+# / remotePort to the real network addresses and copy this file to the deployed
+# config dir.
+nodeType: IPSP_CLIENT
+m3uaWorkers: 2
+maxAsCountForRouting: 1
 applicationServerProcesses:
-  - name: PR_USAU_Sim_L1
+  - name: MSC_TO_SCP_ASP
     aspId: 1
-    bindHost1: 10.220.28.96
+    bindHost1: 127.0.0.1
     bindPort: 2905
-    remoteHost: 10.34.45.6
-    remotePort: 6420
+    remoteHost: 127.0.0.1
+    remotePort: 2906
     streams: 5
-    linkType: SERVER
-    noDelay: true
-    soSndBuf: 2048
-    soRcvBuf: 2048
-    autoReconnect: true
-    aspUpTimeOut: 2000
-    aspDownTimeOut: 2500
-    aspActiveTimeOut: 2000
-    aspInactiveTimeOut: 2000
-    trafficMode: OVERRIDE
-    workers: 2
-    autoStart: true
-  - name: PR_USAU_Sim_L2
-    aspId: 2
-    bindHost1: 10.220.28.96
-    bindPort: 2906
-    remoteHost: 10.34.45.8
-    remotePort: 6420
-    streams: 5
-    linkType: SERVER
-    noDelay: true
-    soSndBuf: 2048
-    soRcvBuf: 2048
-    autoReconnect: true
-    aspUpTimeOut: 2000
-    aspDownTimeOut: 2500
-    aspActiveTimeOut: 2000
-    aspInactiveTimeOut: 2000
-    trafficMode: OVERRIDE
-    workers: 2
-    autoStart: true
-  - name: PR_USAU_Sim_L3
-    aspId: 2
-    bindHost1: 10.220.28.96
-    bindPort: 2907
-    remoteHost: 10.34.45.14
-    remotePort: 6420
-    streams: 5
-    linkType: SERVER
+    linkType: CLIENT
     noDelay: true
     soSndBuf: 2048
     soRcvBuf: 2048
@@ -60,31 +27,17 @@ applicationServerProcesses:
     workers: 2
     autoStart: true
 applicationServers:
-  - name: PR_USAU_Sim-AS1
+  - name: MSC_AS
     routingContext: -1
     sendRoutingContext: true
     networkAppearance: -1
     applicationServerProcesses:
-      - PR_USAU_Sim_L1
-  - name: PR_USAU_Sim-AS2
-    routingContext: -1
-    sendRoutingContext: true
-    networkAppearance: -1
-    applicationServerProcesses:
-      - PR_USAU_Sim_L2
-  - name: PR_USAU_Sim-AS3
-    routingContext: -1
-    sendRoutingContext: true
-    networkAppearance: -1
-    applicationServerProcesses:
-      - PR_USAU_Sim_L3
+      - MSC_TO_SCP_ASP
 routes:
-  - name: route-outgoing-PR_USAU_Sim
+  - name: route-outgoing-to-SCP
     opc: 36
     dpc: 363
     si: SCCP
     mode: LOADSHARE
     applicationServers:
-      - PR_USAU_Sim-AS1
-      - PR_USAU_Sim-AS2
-      - PR_USAU_Sim-AS3
+      - MSC_AS

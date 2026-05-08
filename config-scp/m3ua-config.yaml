@@ -1,13 +1,15 @@
-# SCP-side M3UA. Single ASP/AS/route is enough for a test SCP.
-# IMPORTANT: bindHost1, remoteHost, ports are placeholders — set them to your test network.
+# SCP-side M3UA — local loopback E2E setup.
+# SCP listens (IPSP_SERVER, linkType=SERVER) on 127.0.0.1:2906; the MSC
+# simulator initiates the SCTP association from 127.0.0.1:2905. For production,
+# swap bindHost1 / remoteHost / remotePort to the real network addresses.
 nodeType: IPSP_SERVER
 m3uaWorkers: 2
 maxAsCountForRouting: 1
 applicationServerProcesses:
-  - name: SCP_SIM_ASP1
+  - name: SCP_FROM_MSC_ASP
     aspId: 100
     bindHost1: 127.0.0.1
-    bindPort: 2907
+    bindPort: 2906
     remoteHost: 127.0.0.1
     remotePort: 2905
     streams: 5
@@ -24,17 +26,17 @@ applicationServerProcesses:
     workers: 2
     autoStart: true
 applicationServers:
-  - name: SCP_SIM_AS1
+  - name: SCP_AS
     routingContext: -1
     sendRoutingContext: true
     networkAppearance: -1
     applicationServerProcesses:
-      - SCP_SIM_ASP1
+      - SCP_FROM_MSC_ASP
 routes:
-  - name: route-incoming-from-MSC
+  - name: route-outgoing-to-MSC
     opc: 363
     dpc: 36
     si: SCCP
     mode: LOADSHARE
     applicationServers:
-      - SCP_SIM_AS1
+      - SCP_AS
