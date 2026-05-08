@@ -1,0 +1,9 @@
+# SCP-mode runtime config. Run with: -DconfigRoot=./config-scp
+mode: scp
+# Granted call period per ApplyCharging chunk in 100ms units (3600 = 6 minutes).
+scpChunkDeciseconds: 3600
+# Global titles from the SCP's perspective (mirror of config/application.yaml).
+localGt: 994700000002
+remoteGt: 994700000001
+mcc: 400
+mnc: 04

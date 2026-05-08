@@ -1,3 +1,4 @@
+mode: msc
 kafkaBootstrapServers: 10.220.1.24:9092
 kafkaConsumerGroupId: cap-simulator
 callEventTopic: call-event-topic

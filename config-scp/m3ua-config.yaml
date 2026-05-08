@@ -1,0 +1,40 @@
+# SCP-side M3UA. Single ASP/AS/route is enough for a test SCP.
+# IMPORTANT: bindHost1, remoteHost, ports are placeholders — set them to your test network.
+nodeType: IPSP_SERVER
+m3uaWorkers: 2
+maxAsCountForRouting: 1
+applicationServerProcesses:
+  - name: SCP_SIM_ASP1
+    aspId: 100
+    bindHost1: 127.0.0.1
+    bindPort: 2907
+    remoteHost: 127.0.0.1
+    remotePort: 2905
+    streams: 5
+    linkType: SERVER
+    noDelay: true
+    soSndBuf: 2048
+    soRcvBuf: 2048
+    autoReconnect: true
+    aspUpTimeOut: 2000
+    aspDownTimeOut: 2500
+    aspActiveTimeOut: 2000
+    aspInactiveTimeOut: 2000
+    trafficMode: OVERRIDE
+    workers: 2
+    autoStart: true
+applicationServers:
+  - name: SCP_SIM_AS1
+    routingContext: -1
+    sendRoutingContext: true
+    networkAppearance: -1
+    applicationServerProcesses:
+      - SCP_SIM_ASP1
+routes:
+  - name: route-incoming-from-MSC
+    opc: 363
+    dpc: 36
+    si: SCCP
+    mode: LOADSHARE
+    applicationServers:
+      - SCP_SIM_AS1

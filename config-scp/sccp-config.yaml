@@ -1,0 +1,60 @@
+# SCP-side SCCP. Mirror of config/sccp-config.yaml with the local/remote roles swapped:
+# the SCP node is the local one (SPC=363, GT=994700000002) and the MSC is remote.
+nodeSsn: CAP
+nodeGlobalTitle: 994700000002
+minNotSegmentedMessageSize: 240
+maxMessageSize: 2560
+removeSpc: true
+hopCounter: 15
+reassemblyTimer: 6000
+sstTimerMin: 5000
+sstTimerMax: 600000
+sstTimerIncreaseBy: 1000
+sstIgnore: true
+localPointCode:
+  name: SCP_LOCAL_POINT_CODE
+  networkIndicator: NATIONAL_RESERVE
+  spc: 363
+remoteSignallingPoints:
+  - name: CAP_SIMULATOR_MSC
+    spc: 36
+    concerned: false
+    remoteSubSystems: [ SCCP_MANAGEMENT, MSC, HLR, CAP ]
+mtpSaps:
+  - name: SCP-LOCAL-MTPSAP
+    dpc: 363
+    opc: 36
+    ni: NATIONAL_RESERVE
+  - name: SCP-REMOTE-MTPSAP
+    dpc: 36
+    opc: 363
+    ni: NATIONAL_RESERVE
+sccpEntitySets:
+  - name: ENTITY_SET1
+    ssn: CAP
+    mode: DOMINANT
+    mtpSaps: [ SCP-LOCAL-MTPSAP ]
+  - name: ENTITY_SET2
+    mode: SOLITARY
+    mtpSaps: [ SCP-REMOTE-MTPSAP ]
+translators:
+  - name: SCP_GTT
+    globalTitleIndicator: TRANSLATION_TYPE_NP_ENC_NATURE_OF_ADDRESS_IND
+    translationType: 0
+    numberingPlan: ISDN_TELEPHONY
+    natureOfAddress: INTERNATIONAL_NUMBER
+    rules:
+      - name: RULE_LOCAL
+        gtPattern: 994700000002
+        natureOfAddress: INTERNATIONAL_NUMBER
+        numberingPlan: ISDN_TELEPHONY
+        routingIndicator: ROUTE_ON_SSN
+        translationType: 0
+        sccpEntitySet: ENTITY_SET1
+      - name: RULE_REMOTE
+        gtPattern: '[0-9].*'
+        natureOfAddress: INTERNATIONAL_NUMBER
+        numberingPlan: ISDN_TELEPHONY
+        routingIndicator: ROUTE_ON_GT
+        translationType: 0
+        sccpEntitySet: ENTITY_SET2

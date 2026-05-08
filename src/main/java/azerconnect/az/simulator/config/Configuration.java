@@ -15,6 +15,11 @@ import java.io.IOException;
 @Getter
 @Setter
 public class Configuration {
+    /** "msc" (default) drives the cap-simulator MSC role; "scp" runs the SCP responder. */
+    private String mode = "msc";
+    /** Granted call period per ApplyCharging chunk in 100ms units (default 3600 = 6 minutes). */
+    private Integer scpChunkDeciseconds = 3600;
+
     private String kafkaBootstrapServers;
     private String kafkaConsumerGroupId = "cap-simulator";
     private String mcc = "400";
