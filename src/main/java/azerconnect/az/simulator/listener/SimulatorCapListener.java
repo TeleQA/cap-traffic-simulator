@@ -23,7 +23,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.Random;
-import java.util.concurrent.ScheduledFuture;
+import java.util.UUID;
 
 public class SimulatorCapListener extends CAPUser {
     private final static Logger logger = LoggerFactory.getLogger(SimulatorCapListener.class);
@@ -123,28 +123,20 @@ public class SimulatorCapListener extends CAPUser {
             switch (callRecord.getCallState()) {
                 case INITIAL: {
                     int answerAfterSeconds = new Random().nextInt((10 - 5) + 1) + 5;
-                    ScheduledFuture answerTimer = timerSchedulerService.scheduleAnswerTimer(dialogId, answerAfterSeconds);
-                    ScheduledFuture disconnectTimer = timerSchedulerService.scheduleDisconnectTimer(dialogId,
-                            callRecord.getCallDuration() + answerAfterSeconds);
-                    callRecord.setAnswerTimer(answerTimer);
-                    callRecord.setDisconnectTimer(disconnectTimer);
+                    UUID answerTimerId = timerSchedulerService.scheduleAnswerTimer(dialogId, answerAfterSeconds);
+                    callRecord.setAnswerTimerId(answerTimerId);
                     callRecord.setCallState(CallState.INITIAL);
                     logger.debug("First CAPApplyCharging event received. dialogId = " + dialogId);
 
-                    if (Math.abs((callRecord.getCallDuration() + answerAfterSeconds)
-                            - (nextCallPeriodDuration + answerAfterSeconds)) <= 2000) {
-                        // disconnect arrives within 2s of next chunk — skip the next-chunk timer
-                        break;
-                    }
-                    ScheduledFuture nextChunkTimer = timerSchedulerService.scheduleChunkTimer(dialogId,
+                    UUID nextChunkTimerId = timerSchedulerService.scheduleNextChunkTimer(dialogId,
                             nextCallPeriodDuration + answerAfterSeconds * 1000);
-                    callRecord.setNextChunkTimer(nextChunkTimer);
+                    callRecord.setNextChunkTimerId(nextChunkTimerId);
                     break;
                 }
                 case ANSWERED: {
-                    ScheduledFuture nextChunkTimer = timerSchedulerService.scheduleConsequenceChunkTimer(dialogId,
+                    UUID nextChunkTimerId = timerSchedulerService.scheduleNextChunkTimer(dialogId,
                             nextCallPeriodDuration);
-                    callRecord.setNextChunkTimer(nextChunkTimer);
+                    callRecord.setNextChunkTimerId(nextChunkTimerId);
                     callRecord.setChunkUsageStartTime(System.currentTimeMillis());
                     if (nextCallPeriodDuration < 3000) {
                         logger.warn("Chunk too small. dialogId = " + dialogId
@@ -176,7 +168,7 @@ public class SimulatorCapListener extends CAPUser {
     public void onCAPReleaseCall(Short invoke, IReleaseCallArg releaseCallArg, CAPDialogue capDialogue) {
         CallRecord callRecord = (CallRecord) capDialogue.getAttachment();
         if (callRecord != null) {
-            callRecord.terminateTimers();
+            timerSchedulerService.cancelTimers(callRecord);
         }
         capDialogue.requestClose(Termination.BASIC);
     }

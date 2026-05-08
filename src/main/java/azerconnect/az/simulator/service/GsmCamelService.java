@@ -1,5 +1,6 @@
 package azerconnect.az.simulator.service;
 
+import azerconnect.az.simulator.client.SchedulerClient;
 import azerconnect.az.simulator.config.Configuration;
 import azerconnect.az.simulator.config.M3UAConfigurationProperties;
 import azerconnect.az.simulator.config.SCCPConfigurationProperties;
@@ -108,11 +109,15 @@ public class GsmCamelService {
         capStack = sigtranStack.createCAPStack("CAP-Simulator", 0, 2000000,
                 36000, SubSystemNumber.CAP, 36000, 5);
 
-        TimerSchedulerService timerSchedulerService = new TimerSchedulerService(this);
+        SchedulerClient schedulerClient = new SchedulerClient(configuration);
+        TimerSchedulerService timerSchedulerService = new TimerSchedulerService(schedulerClient);
         capStack.setCAPUser(new SimulatorCapListener(timerSchedulerService));
 
         CallConsumerService callConsumerService = new CallConsumerService(this, configuration);
         callConsumerService.start();
+
+        TimerFireConsumer timerFireConsumer = new TimerFireConsumer(this, configuration);
+        timerFireConsumer.start();
 
         Executors.newSingleThreadScheduledExecutor()
                 .scheduleAtFixedRate(this::printActiveDialogs, 50, 50, TimeUnit.SECONDS);

@@ -29,6 +29,14 @@ public class Configuration {
     private String remoteGt;
     private Integer tps;
 
+    private String schedulerBaseUrl = "http://localhost:8080";
+    private Integer schedulerConnectTimeoutMs = 1000;
+    private Integer schedulerReadTimeoutMs = 2000;
+    private String answerFireTopic = "cap-simulator-answer-fire";
+    private String nextChunkFireTopic = "cap-simulator-next-chunk-fire";
+    private String answerFireConsumerGroupId = "cap-simulator-answer";
+    private String nextChunkFireConsumerGroupId = "cap-simulator-next-chunk";
+
     private static Configuration instance;
 
     public static Configuration getInstance() throws IOException {

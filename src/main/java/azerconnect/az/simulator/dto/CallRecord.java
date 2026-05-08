@@ -3,7 +3,7 @@ package azerconnect.az.simulator.dto;
 import azerconnect.az.simulator.enums.CallState;
 import lombok.Data;
 
-import java.util.concurrent.ScheduledFuture;
+import java.util.UUID;
 
 @Data
 public class CallRecord {
@@ -25,9 +25,8 @@ public class CallRecord {
     private boolean oDisconnectRequested;
     private boolean tAnswerRequested;
     private boolean tDisconnectRequested;
-    private ScheduledFuture disconnectTimer;
-    private ScheduledFuture answerTimer;
-    private ScheduledFuture nextChunkTimer;
+    private UUID answerTimerId;
+    private UUID nextChunkTimerId;
     private Long chunkUsageStartTime;
     private long requestTime;
     private long achStartTime;
@@ -35,11 +34,5 @@ public class CallRecord {
 
     public CallRecord() {
         this.callState = CallState.INITIAL;
-    }
-
-    public void terminateTimers() {
-        if (disconnectTimer != null) disconnectTimer.cancel(false);
-        if (answerTimer != null) answerTimer.cancel(false);
-        if (nextChunkTimer != null) nextChunkTimer.cancel(false);
     }
 }

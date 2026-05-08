@@ -1,6 +1,13 @@
 kafkaBootstrapServers: 10.220.1.24:9092
 kafkaConsumerGroupId: cap-simulator
 callEventTopic: call-event-topic
+schedulerBaseUrl: http://localhost:8080
+schedulerConnectTimeoutMs: 1000
+schedulerReadTimeoutMs: 2000
+answerFireTopic: cap-simulator-answer-fire
+nextChunkFireTopic: cap-simulator-next-chunk-fire
+answerFireConsumerGroupId: cap-simulator-answer
+nextChunkFireConsumerGroupId: cap-simulator-next-chunk
 localGt: 994700000001
 remoteGt: 994700000002
 mcc: 400
