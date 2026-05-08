@@ -9,6 +9,14 @@ services:
       - ./logs/scp:/app/logs
     networks:
       - cap-net
+    # OpenJDK's SCTP support always opens a dual-stack PF_INET6 socket and
+    # calls setsockopt(IPV6_V6ONLY,false). That fails with ENOPROTOOPT if the
+    # container has IPv6 disabled. Re-enable it via sysctls so the SCTP socket
+    # opens cleanly. (Docker Desktop must also have IPv6 enabled at the
+    # daemon level: Settings -> Resources -> Network -> Enable IPv6.)
+    sysctls:
+      - net.ipv6.conf.all.disable_ipv6=0
+      - net.ipv6.conf.default.disable_ipv6=0
     restart: unless-stopped
 
   msc-simulator:
@@ -21,6 +29,9 @@ services:
       - ./logs/msc:/app/logs
     networks:
       - cap-net
+    sysctls:
+      - net.ipv6.conf.all.disable_ipv6=0
+      - net.ipv6.conf.default.disable_ipv6=0
     depends_on:
       - scp-simulator
     restart: unless-stopped
@@ -28,3 +39,8 @@ services:
 networks:
   cap-net:
     driver: bridge
+    enable_ipv6: true
+    ipam:
+      config:
+        - subnet: 172.30.0.0/16
+        - subnet: fd00:cafe::/64

@@ -99,6 +99,12 @@ Compose layout:
 
 Both `m3ua-config.yaml` files use Docker service names (`scp-simulator` / `msc-simulator`) for the peer address, which Docker's embedded DNS resolves automatically. For non-Docker host runs, change `remoteHost` to `127.0.0.1` (same-host Linux) or your peer's IP.
 
+### Prerequisite: enable IPv6 in Docker
+
+OpenJDK's `com.sun.nio.sctp` always opens a dual-stack `PF_INET6` SCTP socket and calls `setsockopt(IPV6_V6ONLY, false)` — there's no JVM flag to bypass this. If the container has no IPv6 the setsockopt returns `ENOPROTOOPT`, surfacing as `java.net.SocketException: Protocol not available (setsockopt failed)` in `SctpNet.socket0`.
+
+Enable IPv6 once in **Docker Desktop → Settings → Resources → Network → Enable IPv6** (apply & restart). The compose network already declares `enable_ipv6: true` and the services flip `net.ipv6.conf.*.disable_ipv6=0` via `sysctls`, so once Docker Desktop has IPv6 the SCTP socket opens cleanly.
+
 > Kafka and the HP scheduler are not in this compose — the MSC simulator expects them at the addresses set in `config/application.yaml`. Bring them up separately (e.g. `cd ../scheduler && make compose-up` for Redpanda + scheduler) or point the MSC at existing instances. SCP-only smoke testing (just verifying the SCTP/M3UA/SCCP/CAP plumbing) does not need Kafka or the scheduler.
 
 ## End-to-end test setup

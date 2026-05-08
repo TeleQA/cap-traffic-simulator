@@ -9,8 +9,4 @@ COPY target/azerconnect-cap-simulator-1.0-jar-with-dependencies.jar /app/cap-sim
 
 # /app/config (configRoot) and /app/logs are bind-mounted at runtime so the same
 # image runs both MSC and SCP roles — only the mount target differs.
-#
-# preferIPv4Stack=true: Docker's default bridge has no IPv6, so the JDK's
-# default dual-stack SCTP socket setup hits "setsockopt: Protocol not available"
-# on the IPPROTO_IPV6 calls. Forcing AF_INET sidesteps it.
-ENTRYPOINT ["java", "-Djava.net.preferIPv4Stack=true", "-DconfigRoot=/app/config", "-jar", "/app/cap-simulator.jar"]
+ENTRYPOINT ["java", "-DconfigRoot=/app/config", "-jar", "/app/cap-simulator.jar"]
