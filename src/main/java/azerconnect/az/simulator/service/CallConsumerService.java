@@ -52,6 +52,7 @@ public class CallConsumerService {
                     for (ConsumerRecord<String, byte[]> record : records) {
                         try {
                             CallRecord callRecord = objectMapper.readValue(record.value(), CallRecord.class);
+                            callRecord.setTestId(record.key());
                             gsmCamelService.initiateCall(callRecord);
                         } catch (Throwable t) {
                             logger.error("Error occurred during handle event", t);

@@ -36,6 +36,8 @@ public class Configuration {
     private String nextChunkFireTopic = "cap-simulator-next-chunk-fire";
     private String answerFireConsumerGroupId = "cap-simulator-answer";
     private String nextChunkFireConsumerGroupId = "cap-simulator-next-chunk";
+    private String hangupEventTopic = "hangup-event-topic";
+    private String hangupEventConsumerGroupId = "cap-simulator-hangup";
 
     private static Configuration instance;
 

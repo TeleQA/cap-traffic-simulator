@@ -68,6 +68,8 @@ import org.codehaus.jackson.map.ObjectMapper;
 
 import java.util.Calendar;
 import java.util.Random;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -84,6 +86,8 @@ public class GsmCamelService {
     private final Configuration configuration;
     private Sigtran sigtranStack;
     private CAPStack capStack;
+
+    private final ConcurrentMap<String, Long> testIdToDialogId = new ConcurrentHashMap<>();
 
     private GsmCamelService() throws Exception {
         this.configuration = Configuration.getInstance();
@@ -111,13 +115,16 @@ public class GsmCamelService {
 
         SchedulerClient schedulerClient = new SchedulerClient(configuration);
         TimerSchedulerService timerSchedulerService = new TimerSchedulerService(schedulerClient);
-        capStack.setCAPUser(new SimulatorCapListener(timerSchedulerService));
+        capStack.setCAPUser(new SimulatorCapListener(timerSchedulerService, this));
 
         CallConsumerService callConsumerService = new CallConsumerService(this, configuration);
         callConsumerService.start();
 
         TimerFireConsumer timerFireConsumer = new TimerFireConsumer(this, configuration);
         timerFireConsumer.start();
+
+        HangupEventConsumer hangupEventConsumer = new HangupEventConsumer(this, configuration);
+        hangupEventConsumer.start();
 
         Executors.newSingleThreadScheduledExecutor()
                 .scheduleAtFixedRate(this::printActiveDialogs, 50, 50, TimeUnit.SECONDS);
@@ -198,6 +205,7 @@ public class GsmCamelService {
             capDialogueV2.attach(callRecord);
             capDialogueV2.sendCAPInitialDp(initialDpArg);
             capDialogueV2.requestDelimiter();
+            registerTestId(callRecord, capDialogueV2.getDialogueId());
             logger.debug("Call Event sent dialogId = " + capDialogueV2.getDialogueId() + " subscriber =" + callRecord);
         } catch (Exception e) {
             logger.error("Error occurred during initializing VOICE Initial DP. SimulationData = " + callRecord, e);
@@ -257,6 +265,7 @@ public class GsmCamelService {
             capDialogueV2.attach(callRecord);
             capDialogueV2.sendCAPInitialDp(initialDpArg);
             capDialogueV2.requestDelimiter();
+            registerTestId(callRecord, capDialogueV2.getDialogueId());
             logger.debug("Call Event sent dialogId = " + capDialogueV2.getDialogueId() + " subscriber = " + callRecord);
         } catch (Exception e) {
             logger.error("Error occurred during initializing VOICE Initial DP. SimulationData = " + callRecord, e);
@@ -479,5 +488,27 @@ public class GsmCamelService {
         } else if (!callRecord.isMtCall() && callRecord.isOAnswerRequested()) {
             sendOAnswerBCSMEvent(dialogId);
         }
+    }
+
+    private void registerTestId(CallRecord callRecord, long dialogId) {
+        if (callRecord.getTestId() != null && !callRecord.getTestId().isEmpty()) {
+            testIdToDialogId.put(callRecord.getTestId(), dialogId);
+        }
+    }
+
+    public void unregisterTestId(String testId) {
+        if (testId != null) {
+            testIdToDialogId.remove(testId);
+        }
+    }
+
+    public void onHangup(String testId, String reason) {
+        Long dialogId = testIdToDialogId.remove(testId);
+        if (dialogId == null) {
+            logger.warn("Hangup for unknown testId=" + testId + " reason=" + reason);
+            return;
+        }
+        logger.info("Hangup received testId=" + testId + " dialogId=" + dialogId + " reason=" + reason);
+        applyChargingLastReport(dialogId);
     }
 }

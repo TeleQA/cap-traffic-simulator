@@ -7,6 +7,7 @@ import java.util.UUID;
 
 @Data
 public class CallRecord {
+    private String testId;
     private int serviceKey;
     private boolean smsRecord;
     private boolean mtCall;

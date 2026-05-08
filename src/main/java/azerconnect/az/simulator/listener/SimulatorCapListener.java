@@ -2,6 +2,7 @@ package azerconnect.az.simulator.listener;
 
 import azerconnect.az.simulator.dto.CallRecord;
 import azerconnect.az.simulator.enums.CallState;
+import azerconnect.az.simulator.service.GsmCamelService;
 import azerconnect.az.simulator.service.TimerSchedulerService;
 import azrc.az.isup.enums.CodingStandard;
 import azrc.az.sigtran.cap.CAPDialogue;
@@ -28,9 +29,11 @@ import java.util.UUID;
 public class SimulatorCapListener extends CAPUser {
     private final static Logger logger = LoggerFactory.getLogger(SimulatorCapListener.class);
     private final TimerSchedulerService timerSchedulerService;
+    private final GsmCamelService gsmCamelService;
 
-    public SimulatorCapListener(TimerSchedulerService timerSchedulerService) {
+    public SimulatorCapListener(TimerSchedulerService timerSchedulerService, GsmCamelService gsmCamelService) {
         this.timerSchedulerService = timerSchedulerService;
+        this.gsmCamelService = gsmCamelService;
     }
 
     @Override
@@ -169,6 +172,7 @@ public class SimulatorCapListener extends CAPUser {
         CallRecord callRecord = (CallRecord) capDialogue.getAttachment();
         if (callRecord != null) {
             timerSchedulerService.cancelTimers(callRecord);
+            gsmCamelService.unregisterTestId(callRecord.getTestId());
         }
         capDialogue.requestClose(Termination.BASIC);
     }
