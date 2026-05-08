@@ -111,7 +111,7 @@ public class GsmCamelService {
         TimerSchedulerService timerSchedulerService = new TimerSchedulerService(this);
         capStack.setCAPUser(new SimulatorCapListener(timerSchedulerService));
 
-        CallConsumerService callConsumerService = new CallConsumerService(this);
+        CallConsumerService callConsumerService = new CallConsumerService(this, configuration);
         callConsumerService.start();
 
         Executors.newSingleThreadScheduledExecutor()

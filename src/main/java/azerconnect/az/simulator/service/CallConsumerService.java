@@ -24,14 +24,14 @@ public class CallConsumerService {
     private final ExecutorService kafkaConsumerExecutor = Executors.newSingleThreadExecutor();
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final GsmCamelService gsmCamelService;
+    private final Configuration configuration;
 
-    public CallConsumerService(GsmCamelService gsmCamelService) {
+    public CallConsumerService(GsmCamelService gsmCamelService, Configuration configuration) {
         this.gsmCamelService = gsmCamelService;
+        this.configuration = configuration;
     }
 
     public void start() {
-        Configuration configuration = Configuration.getInstance();
-
         Properties kafkaProperties = new Properties();
         kafkaProperties.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, configuration.getKafkaBootstrapServers());
         kafkaProperties.put(ConsumerConfig.GROUP_ID_CONFIG, configuration.getKafkaConsumerGroupId());
